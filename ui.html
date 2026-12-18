@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src http:; media-src 'self' mediastream: blob:">
+<title>LilVoice</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: #3a3b43; border-radius: 4px; } ::-webkit-scrollbar-track { background: transparent; }
+  html, body { margin: 0; background: #1b1c20; color: #e8e8ea; font: 13px "Segoe UI", system-ui, sans-serif; user-select: none; }
+  body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  #status { color: #a9aab3; min-height: 18px; margin-top: 2px; }
+  #status.good { color: #6fdc8c; }
+  #status.warn { color: #ffb454; }
+  .card { background: #24252a; border: 1px solid #2f3037; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .card h2 { margin: 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8b8c95; font-weight: 600; }
+  button { font: inherit; color: #fff; border: 0; border-radius: 8px; padding: 0 14px; height: 32px; background: #34353c; cursor: pointer; white-space: nowrap; }
+  button:hover:not(:disabled) { background: #44454e; }
+  button:disabled { opacity: .6; cursor: default; }
+  .big { height: 46px; font-size: 16px; font-weight: 600; border-radius: 23px; flex: 1; }
+  .go { background: #2f9e55; } .go:hover:not(:disabled) { background: #38b765; }
+  .stop { background: #b23636; } .stop:hover:not(:disabled) { background: #cf4242; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .who { width: 44px; color: #c9cad1; }
+  .meter { flex: 1; height: 10px; border-radius: 5px; background: #17181b; overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #3ccf70 0 70%, #e7c53f 85%, #e04f4f); background-size: 100vw 100%; }
+  #mute.on { background: #b23636; }
+  input[type=range] { width: 84px; accent-color: #5b8cff; }
+  select, input[type=text] { flex: 1; min-width: 0; height: 30px; border-radius: 8px; border: 1px solid #34353c; background: #1b1c20; color: #fff; padding: 0 8px; font: inherit; outline: none; }
+  input[type=text]:focus, select:focus { border-color: #5b8cff; }
+  label.check { display: flex; gap: 8px; align-items: flex-start; color: #c9cad1; line-height: 1.35; }
+  .hint { color: #8b8c95; line-height: 1.4; }
+  .link { background: none; color: #7aa2ff; padding: 0; height: auto; }
+  .link:hover:not(:disabled) { background: none; text-decoration: underline; }
+  .obs { flex: 1; color: #c9cad1; }
+  #myCode { font-size: 18px; letter-spacing: .1em; font-weight: 600; color: #fff; user-select: text; }
+</style>
+</head>
+<body>
+<div>
+  <h1>LilVoice</h1>
+  <div id="status">Starting…</div>
+</div>
+
+<div class="row">
+  <button id="call" class="big go">Call</button>
+  <button id="answer" class="big go" hidden>Answer</button>
+  <button id="decline" class="big stop" hidden>Decline</button>
+</div>
+
+<div id="codeBox" class="card" hidden>
+  <div id="codeHint" class="hint"></div>
+  <div class="row">
+    <input id="codeIn" type="text" spellcheck="false" placeholder="ABCD-1234" maxlength="12">
+    <button id="codeGo">Call</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row"><span class="who">Me</span><div class="meter"><i id="meterMe"></i></div><button id="mute">Mute</button></div>
+  <div class="row"><span class="who">Them</span><div class="meter"><i id="meterThem"></i></div><input id="volume" type="range" min="0" max="1" step="0.01" title="How loud they are for you (does not change the recording)"></div>
+  <div id="micError" class="hint" style="color:#ffb454" hidden>No microphone found. You can still listen.</div>
+</div>
+
+<div class="card">
+  <h2>Sound</h2>
+  <div class="row"><span class="who">Mic</span><select id="micSel"></select></div>
+  <div class="row"><span class="who">Listen</span><select id="outSel"></select></div>
+  <label class="check"><input id="studio" type="checkbox"><span>Studio sound: send my voice untouched. Wear headphones, or they will hear themselves.</span></label>
+</div>
+
+<div class="card">
+  <h2>OBS sources</h2>
+  <div class="row"><span class="obs">Their voice</span><button data-obs="them">Copy link</button></div>
+  <div class="row"><span class="obs">My voice</span><button data-obs="me">Copy link</button></div>
+  <div class="hint">In OBS: Sources → + → Browser → paste the link → tick <b>Control audio via OBS</b>. Each link becomes its own channel in the mixer.</div>
+</div>
+
+<div class="row" style="justify-content:space-between">
+  <button id="showCode" class="link">Show my code</button>
+  <span id="myCode" hidden></span>
+</div>
+
+<audio id="remote" autoplay></audio>
+<script src="ui.js"></script>
+</body>
+</html>

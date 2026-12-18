@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>LilVoice audio</title>
+<style>
+  html, body { margin: 0; background: transparent; color: #e8e8ea; font: 15px "Segoe UI", system-ui, sans-serif; }
+  #note { padding: 16px; }
+</style>
+</head>
+<body>
+<div id="note" hidden></div>
+<audio id="audio" autoplay></audio>
+<script>
+// Loaded by an OBS Browser source. Plays one voice from LilVoice so OBS can record it
+// on its own channel. Invisible inside OBS; shows a short note in an ordinary browser.
+const who = location.pathname.split('/').pop() === 'me' ? 'me' : 'them';
+const audio = document.getElementById('audio');
+const note = document.getElementById('note');
+const inObs = !!window.obsstudio;
+let id = null;
+let pc = null;
+
+function say(text) {
+  if (inObs) return;
+  note.hidden = false;
+  note.textContent = text;
+}
+
+function hq(sdp) {
+  return sdp.replace(/a=fmtp:(\d+) ([^\r\n]*useinbandfec=1[^\r\n]*)/g, (line, pt, rest) =>
+    /maxaveragebitrate/.test(rest) ? line : `a=fmtp:${pt} ${rest};maxaveragebitrate=256000;maxplaybackrate=48000;stereo=0;usedtx=0;cbr=1`
+  );
+}
+
+function iceDone(p) {
+  return new Promise((resolve) => {
+    if (p.iceGatheringState === 'complete') return resolve();
+    const t = setTimeout(resolve, 1500);
+    p.addEventListener('icegatheringstatechange', () => {
+      if (p.iceGatheringState === 'complete') { clearTimeout(t); resolve(); }
+    });
+  });
+}
+
+async function onOffer(sdp) {
+  if (pc) pc.close();
+  const p = (pc = new RTCPeerConnection());
+  p.ontrack = (e) => {
+    audio.srcObject = new MediaStream([e.track]);
+    audio.play().catch(() => say('This link is meant for an OBS Browser source. Click the page to hear it here.'));
+  };
+  await p.setRemoteDescription({ type: 'offer', sdp: hq(sdp) });
+  const answer = await p.createAnswer();
+  await p.setLocalDescription({ type: 'answer', sdp: hq(answer.sdp) });
+  await iceDone(p);
+  await fetch('/signal?id=' + id, { method: 'POST', body: JSON.stringify({ type: 'answer', sdp: p.localDescription.sdp }) });
+  say(who === 'me' ? 'LilVoice: your voice. Add this link to OBS as a Browser source.' : 'LilVoice: their voice. Add this link to OBS as a Browser source.');
+}
+
+document.addEventListener('click', () => audio.play().catch(() => {}));
+
+const es = new EventSource('/obs-events?who=' + who);
+es.onmessage = (e) => {
+  const m = JSON.parse(e.data);
+  if (m.type === 'hello') id = m.id;
+  else if (m.type === 'offer') onOffer(m.sdp).catch((err) => say('Could not connect: ' + err.message));
+};
+es.onerror = () => say('Waiting for LilVoice to start…'); // reconnects by itself
+</script>
+</body>
+</html>
